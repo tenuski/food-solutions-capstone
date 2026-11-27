@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Download, Loader2 } from "lucide-react";
-import type { Brief } from "@/lib/brief";
+import { shortRef, type Brief } from "@/lib/brief";
 import { briefEntries, downloadFile, requestText } from "@/lib/request-export";
 import { applicationLabel, briefSchema, categories, orientation, stages, stageGuidance } from "@/lib/brief";
 import { Button } from "@/components/ui/button";
@@ -77,7 +77,7 @@ export function DevelopmentForm({ application, onApplicationChange, selectionVer
     } catch (e) { setError(e instanceof Error ? e.message : "No hay conexión. Intente nuevamente."); }
     finally { setBusy(false); }
   }
-  if (receipt) return <div className="brief-success"><CheckCircle2 size={36} /><h3 ref={heading} tabIndex={-1}>Solicitud registrada</h3><p>Referencia: <strong className="break-all">{receipt}</strong></p><p>Quedó guardada en este equipo para revisión en el panel local. No se ha enviado un correo ni solicitado una muestra automáticamente.</p><div className="flex flex-wrap gap-3"><Button type="button" variant="outline" onClick={() => review && downloadFile(`solicitud-${receipt}.txt`, requestText(receipt, review))}><Download /> Descargar solicitud</Button><Button type="button" onClick={() => { setReceipt(""); setReview(null); setStep(0); setFlavor(""); setStage(""); onApplicationChange(""); requestId.current = ""; }}>Nueva solicitud <ArrowRight /></Button></div></div>;
+  if (receipt) return <div className="brief-success"><CheckCircle2 size={36} /><h3 ref={heading} tabIndex={-1}>Solicitud registrada</h3><p>Referencia: <strong className="break-all">{shortRef(receipt)}</strong></p><p>Quedó guardada en este equipo para revisión en el panel local. No se ha enviado un correo ni solicitado una muestra automáticamente.</p><div className="flex flex-wrap gap-3"><Button type="button" variant="outline" onClick={() => review && downloadFile(`solicitud-${shortRef(receipt)}.txt`, requestText(receipt, review))}><Download /> Descargar solicitud</Button><Button type="button" onClick={() => { setReceipt(""); setReview(null); setStep(0); setFlavor(""); setStage(""); onApplicationChange(""); requestId.current = ""; }}>Nueva solicitud <ArrowRight /></Button></div></div>;
   return <form ref={form} onSubmit={submit} className="brief-form">
     <div className="brief-editor">
     <div className="brief-progress" aria-label={`Paso ${step + 1} de 3`}>{["Personalización", "Solicitud técnica", "Revisión"].map((label, index) => <span key={label} aria-current={step === index ? "step" : undefined} className={step === index ? "active" : ""}>0{index + 1} · {label}</span>)}</div>

@@ -24,7 +24,9 @@ export const briefSchema = z.object({
   consent: z.literal(true, { errorMap: () => ({ message: "Debe autorizar el registro de la solicitud." }) }),
 });
 export type Brief = z.infer<typeof briefSchema>;
-export type RequestRecord = { id: string; payload: string; status: typeof statuses[number]; created_at: string; updated_at: string };
+export type RequestRecord = { id: string; payload: string; status: typeof statuses[number]; created_at: string; updated_at: string; deal_stage?: string | null };
+/** Short, human-readable reference shown on screens and documents. The real id never changes. */
+export const shortRef = (id: string) => "SOL-" + id.replace(/[^a-zA-Z0-9]/g, "").slice(-6).toUpperCase();
 export const stageGuidance: Record<typeof stages[number], string> = {
   "Idea inicial": "El siguiente paso es definir la matriz y una referencia sensorial del producto.",
   "Formulación": "Conviene compartir la composición general de la base y las restricciones del desarrollo.",

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { FlaskConical } from "lucide-react";
 
-export type ChartItem = { label: string; value: number; text: string; hint?: string };
+export type ChartItem = { label: string; value: number; text: string; hint?: string; tone?: "bad" };
 
 /** Card wrapper shared by every chart and table in the panel. */
 export function ChartCard({ title, subtitle, children, wide }: { title: string; subtitle?: string; children: ReactNode; wide?: boolean }) {
@@ -15,7 +15,7 @@ export function ChartCard({ title, subtitle, children, wide }: { title: string; 
 export function HBars({ items, empty = "Sin datos todavía." }: { items: ChartItem[]; empty?: string }) {
   const max = Math.max(1, ...items.map(i => i.value));
   if (!items.length) return <p className="chart-empty">{empty}</p>;
-  return <ul className="hbars">{items.map(i => <li key={i.label} title={i.hint ?? `${i.label}: ${i.text}`}>
+  return <ul className="hbars">{items.map(i => <li key={i.label} title={i.hint ?? `${i.label}: ${i.text}`} data-tone={i.tone}>
     <span className="hbars-label">{i.label}</span>
     <span className="hbars-track"><span style={{ width: `${Math.max(i.value ? 2 : 0, i.value * 100 / max)}%` }} /></span>
     <strong>{i.text}</strong>

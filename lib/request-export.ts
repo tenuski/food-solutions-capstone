@@ -1,4 +1,4 @@
-import { applicationLabel, type Brief, type RequestRecord } from "./brief";
+import { applicationLabel, shortRef, type Brief, type RequestRecord } from "./brief";
 
 export function briefEntries(brief: Brief): [string, string][] {
   return [
@@ -12,7 +12,7 @@ export function briefEntries(brief: Brief): [string, string][] {
 }
 
 export function requestText(id: string, brief: Brief): string {
-  return ["FOOD SOLUTIONS", `Referencia: ${id}`, "", ...briefEntries(brief).map(([key, value]) => `${key}: ${value}`), "", "Registro local. Sujeto a evaluación técnica; no confirma compatibilidad ni envío de una muestra."].join("\n");
+  return ["FOOD SOLUTIONS", `Referencia: ${shortRef(id)}`, "", ...briefEntries(brief).map(([key, value]) => `${key}: ${value}`), "", "Registro local. Sujeto a evaluación técnica; no confirma compatibilidad ni envío de una muestra."].join("\n");
 }
 
 function csvCell(value: string): string {
@@ -22,8 +22,8 @@ function csvCell(value: string): string {
 }
 
 export function requestsCsv(records: RequestRecord[]): string {
-  const headers = ["Referencia", "Estado", "Creada", "Actualizada", "Empresa", "Contacto", "Correo", "Aplicación", "Perfil", "Etapa", "Producto y matriz", "pH", "Proceso", "Restricciones", "Orientación preliminar"];
-  const rows = records.map(record => [record.id, record.status, record.created_at, record.updated_at, ...briefEntries(JSON.parse(record.payload) as Brief).map(([, value]) => value)]);
+  const headers = ["Referencia", "Estado", "Creada", "Actualizada", "Empresa", "Contacto", "Correo", "Aplicación", "Perfil", "Etapa", "Producto y matriz", "pH", "Proceso", "Restricciones", "Orientación preliminar", "Identificador interno"];
+  const rows = records.map(record => [shortRef(record.id), record.status, record.created_at, record.updated_at, ...briefEntries(JSON.parse(record.payload) as Brief).map(([, value]) => value), record.id]);
   return "\ufeff" + [headers, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
 }
 

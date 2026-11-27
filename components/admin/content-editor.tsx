@@ -34,7 +34,7 @@ export function ContentEditor() {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
   return <section className="catalog-editor panel-card" aria-labelledby="content-title">
-    <div className="flex flex-wrap justify-between gap-3"><h2 id="content-title" className="text-xl font-semibold">Contenido de la página</h2><Button variant="outline" disabled={busy} onClick={load}><RefreshCw /> Recargar contenido</Button></div>
+    <div className="flex flex-wrap justify-between gap-3"><h2 id="content-title" className="section-title">Contenido de la página</h2><Button variant="outline" disabled={busy} onClick={load}><RefreshCw /> Recargar contenido</Button></div>
     <p className="my-3 text-sm">Los textos se publican como orientación preliminar. Las fórmulas y la compatibilidad requieren validación del laboratorio.</p>
     {draft && <fieldset disabled={busy} className="brief-fields form-2col">
       {([['heroTitle','Título del inicio',110],['heroDescription','Presentación de la empresa',400],['companyTitle','Título de empresa',160],['contactDescription','Texto de contacto',400]] as const).map(([key,label,max]) => <label key={key}>{label}<textarea rows={3} maxLength={max} value={draft[key]} onChange={e => { setDraft({ ...draft, [key]: e.target.value }); setMessage(""); }} /></label>)}

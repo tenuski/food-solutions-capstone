@@ -18,7 +18,12 @@ assert(!briefSchema.safeParse({ ...brief, consent: false }).success);
 assert.equal(briefEntries(brief).length, 11);
 assert(requestText('demo-id', { ...brief, orientationText: 'Orientacion DEMO conservada' }).includes('Orientacion DEMO conservada'));
 assert(requestText('demo-id', brief).includes('Helados y postres congelados'));
-assert(requestText('demo-id', brief).includes('Referencia: demo-id'));
+// La ficha muestra la referencia corta, no el id largo.
+const longId = '00000000-0000-4000-8000-000000000111';
+assert(requestText(longId, brief).includes('Referencia: SOL-000111'));
+assert(!requestText(longId, brief).includes(longId));
+const { shortRef } = load('brief');
+assert.equal(shortRef('3fa9c2d1-7b2e-4c11-9a0e-12ab34cd56ef'), 'SOL-CD56EF');
 assert(requestText('demo-id', brief).includes('No indicado'));
 const record = { id: 'demo-id', payload: JSON.stringify(brief), status: 'Nueva', created_at: '2026-10-18', updated_at: '2026-10-18' };
 const csv = requestsCsv([record]);

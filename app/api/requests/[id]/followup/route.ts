@@ -22,9 +22,15 @@ export async function PUT(request: Request, context: Context) {
     if (!parsed.success) return json({ error: "Indique responsable, decisión y una nota de 10 a 3000 caracteres." }, 400);
     const { id } = await context.params;
     if (!await database().prepare("SELECT id FROM requests WHERE id=?").bind(id).first()) return json({ error: "Solicitud no encontrada." }, 404);
+    // Once the sale is closed (won or lost) the technical decision that led to it is frozen.
+    const deal = await database().prepare("SELECT stage FROM deals WHERE request_id=?").bind(id).first<{ stage: string }>();
+    if (deal?.stage === "Ganada" || deal?.stage === "Perdida") return json({ error: "La venta ya está cerrada. La evaluación técnica queda solo como lectura." }, 409);
     const { outcome, note, revision } = parsed.data;
     // Individual accounts sign with their own name; it cannot be typed by hand.
     const reviewer = access.user.id ? access.user.name : parsed.data.reviewer;
+    const saved = await database().prepare("SELECT reviewer,outcome,note,revision FROM request_reviews WHERE request_id=?").bind(id).first<{ reviewer: string; outcome: string; note: string; revision: string }>();
+    if (saved && saved.revision === revision && saved.reviewer === reviewer && saved.outcome === outcome && saved.note === note)
+      return json({ error: "La evaluación no tiene cambios respecto de la guardada." }, 409);
     const next = crypto.randomUUID();
     const now = new Date().toISOString();
     const update = revision === null

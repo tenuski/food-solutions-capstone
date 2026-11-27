@@ -24,7 +24,7 @@ Reglas de ejemplo: `scripts/seed-demo-rules.sql` (INICIAR.bat las carga).
 ## Pruebas
 Con el servidor encendido: `node tests/<archivo>.mjs` para acceptance-api (19), catalog-api (19),
 closure-api (19), reports-api (10), roles-api (16), sales-api (16); además `node tests/compat.mjs` (5).
-Todas pasaban el 27/11/2026 en Linux. En Windows no se han ejecutado.
+sales-api tiene 19 casos desde la v2.1. Todas pasan en Windows (27/11/2026).
 Las pruebas escriben registros en la base local: antes de grabar, borrar `.wrangler/state`,
 volver a ejecutar `npm run db:local` y cargar de nuevo los datos de demostración.
 
@@ -35,7 +35,9 @@ volver a ejecutar `npm run db:local` y cargar de nuevo los datos de demostració
 - `scripts/seed-demo-sales.mjs`: 124 solicitudes simuladas (jun–nov 2026), sin "DEMO", correos `.example`.
   Es repetible: borra y recrea solo los ids con prefijo `00000000-0000-4000-8000-`.
 - "Datos simulados" se detecta por ese prefijo (`isSimulated` en `lib/sales.ts`).
-- Pruebas en Windows: las 7 suites pasan (104 casos).
+- Pruebas en Windows: las 7 suites pasan (107 casos desde la v2.1).
+- v2.1: referencia corta SOL-xxxxxx, fase comercial y filtro, «No compró» (solo texto; en la base sigue «Perdida»),
+  sin evaluaciones ni cotizaciones idénticas, evaluación solo lectura con venta cerrada. Detalle en CAMBIOS_V2.md.
 
 ## No romper
 Roles y permisos, acceso solo desde localhost, flujo de ventas (no se saltan etapas),

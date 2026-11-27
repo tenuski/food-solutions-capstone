@@ -21,7 +21,7 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   try {
     if (!await authenticated(request)) return json({ error: "Acceso no autorizado." }, 401);
-    const result = await database().prepare("SELECT * FROM requests ORDER BY created_at DESC LIMIT 500").all();
+    const result = await database().prepare("SELECT r.*, d.stage AS deal_stage FROM requests r LEFT JOIN deals d ON d.request_id=r.id ORDER BY r.created_at DESC LIMIT 500").all();
     return json({ requests: result.results });
   } catch { return json({ error: "No se pudieron consultar las solicitudes." }, 503); }
 }

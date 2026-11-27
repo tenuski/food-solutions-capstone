@@ -3,7 +3,8 @@
 /* eslint-disable @next/next/no-html-link-for-pages */
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, BarChart3, BookOpen, ClipboardList, Download, FileText, Gauge, Inbox, LogOut, Menu, PanelsTopLeft, RefreshCw, Scale, Search, ShoppingCart, Users, X } from "lucide-react";
-import { applicationLabel, categories, type Brief, type RequestRecord, statuses } from "@/lib/brief";
+import { applicationLabel, categories, shortRef, type Brief, type RequestRecord, statuses } from "@/lib/brief";
+import { dealStages, stageLabel } from "@/lib/sales";
 import { briefEntries, downloadFile, requestsCsv, requestText } from "@/lib/request-export";
 import { Button } from "@/components/ui/button";
 import { CatalogEditor } from "@/components/admin/catalog-editor";
@@ -40,6 +41,7 @@ export function RequestsPanel() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [application, setApplication] = useState("");
+  const [phase, setPhase] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState("Solicitudes");
@@ -98,7 +100,8 @@ export function RequestsPanel() {
   function go(item: string) { setView(item); setMenu(false); window.scrollTo({ top: 0 }); }
   const current = rows.find(r => r.id === selected);
   const detail: Brief | null = current ? JSON.parse(current.payload) : null;
-  const filtered = rows.filter(r => (!status || r.status === status) && (!application || (JSON.parse(r.payload) as Brief).application === application) && `${r.id} ${r.payload}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
+  // "Sin fase" = no commercial stage yet. The reference is searchable with or without the "SOL-" prefix.
+  const filtered = rows.filter(r => (!status || r.status === status) && (!phase || (phase === "Sin fase" ? !r.deal_stage : r.deal_stage === phase)) && (!application || (JSON.parse(r.payload) as Brief).application === application) && `${shortRef(r.id)} ${r.id} ${r.payload}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   const newCount = rows.filter(r => r.status === "Nueva").length;
   const views = ["Solicitudes", "Ventas", "Indicadores", "Reportes", "Reglas", ...(user && can(user.role, "editSite") ? ["Catálogo", "Contenido", "Usuarios"] : [])];
 
@@ -117,7 +120,6 @@ export function RequestsPanel() {
     <div className="admin-shell" data-menu={menu}>
       <aside className="admin-sidebar" aria-label="Menú del panel">
         <div className="sidebar-brand"><a href="/"><ArrowLeft size={16} /> Food Solutions</a><button type="button" className="sidebar-close" onClick={() => setMenu(false)} aria-label="Cerrar menú"><X size={20} /></button></div>
-        <p className="sidebar-caption">Solicitudes · Local</p>
         <nav className="admin-views" aria-label="Secciones del panel">{views.map(item => { const Icon = icons[item] ?? FileText; return <button type="button" key={item} aria-pressed={view === item} onClick={() => go(item)}><Icon size={18} aria-hidden /><span>{item}</span>{item === "Solicitudes" && newCount > 0 && <span className="nav-badge" aria-label={`${newCount} nuevas`}>{newCount}</span>}</button>; })}</nav>
         {user && <div className="sidebar-user"><span className="avatar" aria-hidden>{user.name.trim().charAt(0).toUpperCase()}</span><span><strong>{user.name}</strong><small>{roleLabels[user.role]}</small></span></div>}
         <Button variant="outline" onClick={logout} disabled={busy} className="sidebar-logout"><LogOut /> Salir</Button>
@@ -142,23 +144,24 @@ export function RequestsPanel() {
               <Kpi label="Total registradas" value={rows.length} icon={<ClipboardList size={18} />} />
             </dl>
             <div className="admin-filters panel-card">
-              <label><Search size={18} /><input aria-label="Buscar solicitudes" placeholder="Empresa, contacto o referencia" value={query} onChange={e => setQuery(e.target.value)} /></label>
+              <label><Search size={18} /><input aria-label="Buscar solicitudes" placeholder="Empresa, contacto o referencia (SOL-000111)" value={query} onChange={e => setQuery(e.target.value)} /></label>
               <select aria-label="Filtrar por estado" value={status} onChange={e => setStatus(e.target.value)}><option value="">Todos los estados</option>{statuses.map(s => <option key={s}>{s}</option>)}</select>
+              <select aria-label="Filtrar por fase comercial" value={phase} onChange={e => setPhase(e.target.value)}><option value="">Todas las fases</option><option value="Sin fase">Sin fase comercial</option>{dealStages.map(s => <option key={s} value={s}>{stageLabel(s)}</option>)}</select>
               <select aria-label="Filtrar por aplicación" value={application} onChange={e => setApplication(e.target.value)}><option value="">Todas las aplicaciones</option>{categories.map(c => <option key={c} value={c}>{applicationLabel(c)}</option>)}</select>
-              <div className="filter-actions">{(query || status || application) && <Button variant="outline" onClick={() => { setQuery(""); setStatus(""); setApplication(""); }}><X /> Limpiar filtros</Button>}<Button variant="outline" disabled={!filtered.length || busy} onClick={() => downloadFile("solicitudes-food-solutions.csv", requestsCsv(filtered), "text/csv;charset=utf-8")}><Download /> Exportar CSV</Button></div>
+              <div className="filter-actions">{(query || status || application || phase) && <Button variant="outline" onClick={() => { setQuery(""); setStatus(""); setApplication(""); setPhase(""); }}><X /> Limpiar filtros</Button>}<Button variant="outline" disabled={!filtered.length || busy} onClick={() => downloadFile("solicitudes-food-solutions.csv", requestsCsv(filtered), "text/csv;charset=utf-8")}><Download /> Exportar CSV</Button></div>
             </div>
             <div className="admin-workspace">
               <section aria-label="Listado de solicitudes" className="request-list panel-card">
                 <p role="status" className="list-count">{filtered.length} de {rows.length} solicitudes cargadas (máximo 500)</p>
-                {filtered.length === 0 ? <p className="p-6">{rows.length ? "No hay coincidencias con estos filtros." : "Todavía no hay solicitudes registradas."}</p> : <ul>{filtered.map(r => { const b: Brief = JSON.parse(r.payload); return <li key={r.id}><button className={`request-row ${selected === r.id ? "selected" : ""}`} onClick={() => select(r.id)} aria-pressed={selected === r.id}><span><strong>{b.company}</strong><small>{applicationLabel(b.application)} · {b.flavor}</small></span><span className="request-row-meta"><small>{dateFormat(r.created_at)}</small><strong className="request-status" data-status={r.status}>{r.status}</strong></span></button></li>; })}</ul>}
+                {filtered.length === 0 ? <p className="p-6">{rows.length ? "No hay coincidencias con estos filtros." : "Todavía no hay solicitudes registradas."}</p> : <ul>{filtered.map(r => { const b: Brief = JSON.parse(r.payload); return <li key={r.id}><button className={`request-row ${selected === r.id ? "selected" : ""}`} onClick={() => select(r.id)} aria-pressed={selected === r.id}><span><strong>{b.company}</strong><small>{applicationLabel(b.application)} · {b.flavor}</small><small className="request-ref">{shortRef(r.id)} · {dateFormat(r.created_at)}</small></span><span className="request-row-meta"><strong className="request-status" data-status={r.status}>{r.status}</strong>{r.deal_stage ? <span className="phase-pill" data-phase={r.deal_stage}>{stageLabel(r.deal_stage)}</span> : <span className="phase-pill" data-phase="none">Sin fase</span>}</span></button></li>; })}</ul>}
               </section>
               <section ref={detailRef} className="request-detail" aria-label="Detalle de solicitud">
                 {!current || !detail ? <div className="detail-empty panel-card"><Inbox size={36} aria-hidden /><p>Seleccione una solicitud de la lista para ver su ficha, la evaluación técnica y el seguimiento comercial.</p></div> : <>
                   <div className="detail-head panel-card">
-                    <div className="detail-title"><div><h2>{detail.company}</h2><p>{detail.name} · {detail.email}</p><p className="detail-id">{current.id}</p></div><button onClick={() => setSelected(null)} aria-label="Cerrar detalle" title="Cerrar detalle" className="icon-button"><X /></button></div>
+                    <div className="detail-title"><div><h2>{detail.company}</h2><p>{detail.name} · {detail.email}</p><p className="detail-id" title={`Identificador interno: ${current.id}`}>Referencia {shortRef(current.id)}</p></div><button onClick={() => setSelected(null)} aria-label="Cerrar detalle" title="Cerrar detalle" className="icon-button"><X /></button></div>
                     <div className="detail-actions">
                       <label className="inline-field">Estado<select aria-label="Estado" disabled={busy || !user || !can(user.role, "changeStatus")} value={current.status} onChange={e => update(current.id, e.target.value)}>{statuses.map(s => <option key={s}>{s}</option>)}</select></label>
-                      <Button variant="outline" onClick={() => downloadFile(`solicitud-${current.id}.txt`, requestText(current.id, detail))}><Download /> Descargar ficha</Button>
+                      <Button variant="outline" onClick={() => downloadFile(`solicitud-${shortRef(current.id)}.txt`, requestText(current.id, detail))}><Download /> Descargar ficha</Button>
                     </div>
                   </div>
                   <div className="detail-grid">
@@ -167,7 +170,7 @@ export function RequestsPanel() {
                       <section className="panel-card" aria-label="Ficha técnica"><h3 className="card-title">Ficha técnica</h3><dl className="brief-dl">{briefEntries(detail).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl></section>
                     </div>
                     <div className="detail-col">
-                      <RequestFollowup key={current.id} id={current.id} version={`${current.updated_at}-${changes}`} onSaved={() => setChanges(n => n + 1)}>
+                      <RequestFollowup key={current.id} id={current.id} locked={current.deal_stage === "Ganada" || current.deal_stage === "Perdida" ? stageLabel(current.deal_stage) : ""} version={`${current.updated_at}-${changes}`} onSaved={() => setChanges(n => n + 1)}>
                         <DealEditor key={`deal-${current.id}`} id={current.id} client={detail} version={`${current.updated_at}-${changes}`} editable={!!user && can(user.role, "manageSales")} onChange={() => { setChanges(n => n + 1); void load(); }} />
                       </RequestFollowup>
                     </div>

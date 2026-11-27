@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { BadgeCheck, CircleDollarSign, FileText, Hourglass, Percent, TrendingUp } from "lucide-react";
 import { applicationLabel } from "@/lib/brief";
-import { money, type SalesSummary } from "@/lib/sales";
+import { money, stageLabel, type SalesSummary } from "@/lib/sales";
 import { ChartCard, Columns, HBars, Kpi, SimulatedNote, monthLabel } from "@/components/admin/charts";
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -29,7 +29,7 @@ export function SalesPanel() {
     </dl>
     <div className="chart-grid">
       <ChartCard title="Embudo comercial" subtitle="Solicitudes según su etapa de venta actual">
-        <HBars items={data.funnel.map(f => ({ label: f.stage, value: f.count, text: String(f.count) }))} />
+        <HBars items={data.funnel.map(f => ({ label: stageLabel(f.stage), value: f.count, text: String(f.count), tone: f.stage === "Perdida" ? "bad" as const : undefined }))} />
       </ChartCard>
       <ChartCard title="Ventas por mes de cierre" subtitle="Monto ganado con IGV">
         <Columns empty="Sin ventas cerradas todavía." items={data.byMonth.map(m => ({ label: monthLabel(m.month), value: m.cents, text: compact(m.cents), hint: `${monthLabel(m.month)}: ${money(m.cents)} · ${m.count} ventas` }))} />
@@ -43,7 +43,7 @@ export function SalesPanel() {
       <ChartCard title="Sabores con más ventas" subtitle="Los 10 con mayor monto">
         <HBars empty="Sin ventas cerradas todavía." items={data.byFlavor.map(f => ({ label: capital(f.flavor), value: f.cents, text: money(f.cents), hint: `${capital(f.flavor)}: ${f.count} ventas` }))} />
       </ChartCard>
-      <ChartCard title="Motivos de pérdida" subtitle="Ventas marcadas como perdidas">
+      <ChartCard title="Motivos de pérdida" subtitle="Clientes que no compraron">
         <HBars empty="Sin ventas perdidas." items={data.lostReasons.map(l => ({ label: l.reason, value: l.count, text: String(l.count) }))} />
       </ChartCard>
       <ChartCard title="Clientes" subtitle="Ordenados por monto ganado" wide>

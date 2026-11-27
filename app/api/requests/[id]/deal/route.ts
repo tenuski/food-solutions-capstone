@@ -10,7 +10,9 @@ export async function GET(request: Request, context: Context) {
     if (!await authenticated(request)) return json({ error: "Acceso no autorizado." }, 401);
     const { id } = await context.params;
     const review = await database().prepare("SELECT outcome FROM request_reviews WHERE request_id=?").bind(id).first<{ outcome: string }>();
-    return json({ deal: await read(id), sampleApproved: review?.outcome === "Preparar muestra" });
+    // Lets the screen show how far a lost sale got (a sale can be lost before or after the sample).
+    const sample = await database().prepare("SELECT 1 AS sent FROM request_events WHERE request_id=? AND kind='Venta' AND detail LIKE 'Muestra enviada%' LIMIT 1").bind(id).first();
+    return json({ deal: await read(id), sampleApproved: review?.outcome === "Preparar muestra", sampleSent: !!sample });
   } catch { return json({ error: "No se pudo consultar la venta." }, 503); }
 }
 export async function PUT(request: Request, context: Context) {
@@ -28,6 +30,8 @@ export async function PUT(request: Request, context: Context) {
     const current = await read(id);
     if ((current?.revision ?? null) !== data.revision) return json({ error: "La venta cambió en otra sesión. Recargue antes de guardar." }, 409);
     if (!transitions[current?.stage ?? "Sin muestra"].includes(data.stage)) return json({ error: "Ese cambio de etapa no está permitido." }, 409);
+    if (data.stage === "Cotizada" && current?.stage === "Cotizada" && current.product === data.product && Math.round(current.quantityKg * 100) === Math.round(data.quantityKg * 100) && current.unitPriceCents === Math.round(data.unitPrice * 100))
+      return json({ error: "La cotización no tiene cambios. Modifique el producto, la cantidad o el precio." }, 409);
     if (data.stage === "Muestra enviada") {
       const review = await database().prepare("SELECT outcome FROM request_reviews WHERE request_id=?").bind(id).first<{ outcome: string }>();
       if (review?.outcome !== "Preparar muestra") return json({ error: "El área técnica debe aprobar primero con la decisión Preparar muestra." }, 409);
