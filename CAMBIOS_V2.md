@@ -86,3 +86,7 @@ Son 124 solicitudes simuladas (junio a noviembre de 2026) con empresas, contacto
 
 ## Pruebas
 - Nueva: `node tests/pdf-docs.cjs` (6 casos, sin servidor): A4, numeración y textos difíciles.
+
+# Ajuste (27/11/2026)
+- Las tarjetas de indicadores ajustan el tamaño del número al ancho de pantalla: montos como «S/ 289,324.20» ya no se cortan con «…» (revisado a 390, 1024, 1280, 1440 y 1920 px).
+- Capturas nuevas para el informe en `outputs/capturas/informe/` (ver su LEEME.md, que también lista los textos del informe que quedaron desactualizados).
