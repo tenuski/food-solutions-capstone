@@ -70,3 +70,19 @@ Son 124 solicitudes simuladas (junio a noviembre de 2026) con empresas, contacto
 - `tests/sales-api.mjs` pasa de 16 a 19 casos: evaluación idéntica, cotización idéntica, evaluación bloqueada con venta ganada y perdida, fase comercial en el listado.
 - `tests/request-export.cjs` ahora comprueba la referencia corta en la ficha.
 - En Windows pasan todas: acceptance 19, catalog 19, closure 19, reports 10, roles 16, sales 19, compat 5 y request-export.
+
+# Versión 2.2 (27/11/2026)
+
+## Cotización y ficha en PDF
+- «Descargar cotización» y «Descargar ficha» descargan un PDF A4, generado en el navegador con `pdf-lib` (MIT, sin conexión). Antes eran HTML y texto.
+- Encabezado verde con el logo, número (COT-000111 / SOL-000111) y fecha.
+- Cotización: bloque con los datos del cliente; tabla con producto, cantidad, precio por kg e importe; subtotal, IGV 18 % y total destacados a la derecha.
+- Condiciones: validez de 15 días (con la fecha límite), plazo de entrega y forma de pago «por confirmar» y sujeta a la aprobación de la muestra.
+- Nombre de quien la emite (la cuenta que la descarga) y espacio para la conformidad del cliente.
+- Ficha: mismo estilo, con el requerimiento técnico en tabla y la evaluación técnica si existe.
+- No incluye RUC, dirección, teléfono ni cuentas bancarias de Food Solutions. El pie aclara que es un documento académico sin valor comercial ni tributario.
+- Tildes y ñ se ven bien; los textos largos se ajustan y pasan de página si hace falta. Los emojis y símbolos que la fuente estándar del PDF no tiene se omiten.
+- El comprobante del formulario público («Descargar solicitud») sigue siendo de texto.
+
+## Pruebas
+- Nueva: `node tests/pdf-docs.cjs` (6 casos, sin servidor): A4, numeración y textos difíciles.

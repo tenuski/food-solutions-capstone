@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, BarChart3, BookOpen, ClipboardList, Download, FileText, Gauge, Inbox, LogOut, Menu, PanelsTopLeft, RefreshCw, Scale, Search, ShoppingCart, Users, X } from "lucide-react";
 import { applicationLabel, categories, shortRef, type Brief, type RequestRecord, statuses } from "@/lib/brief";
 import { dealStages, stageLabel } from "@/lib/sales";
-import { briefEntries, downloadFile, requestsCsv, requestText } from "@/lib/request-export";
+import { briefEntries, downloadFile, requestsCsv } from "@/lib/request-export";
 import { Button } from "@/components/ui/button";
 import { CatalogEditor } from "@/components/admin/catalog-editor";
 import { ContentEditor } from "@/components/admin/content-editor";
@@ -97,6 +97,17 @@ export function RequestsPanel() {
     // On narrow screens the detail sits below the list: bring it into view.
     if (window.matchMedia("(max-width: 1100px)").matches) requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
+  async function downloadSheet(record: RequestRecord, brief: Brief) {
+    setError("");
+    try {
+      const response = await fetch(`/api/requests/${record.id}/followup`);
+      const data = await response.json() as { review: { reviewer: string; outcome: string; note: string; updated_at: string } | null; error?: string };
+      if (!response.ok) throw new Error(data.error);
+      const { loadLogo, sheetPdf } = await import("@/lib/pdf-docs");
+      const bytes = await sheetPdf({ id: record.id, brief, status: record.status, createdAt: record.created_at, review: data.review, issuer: user?.name ?? "Equipo Food Solutions", logo: await loadLogo() });
+      downloadFile(`ficha-${shortRef(record.id)}.pdf`, bytes as Uint8Array<ArrayBuffer>, "application/pdf");
+    } catch { setError("No se pudo generar el PDF de la ficha."); }
+  }
   function go(item: string) { setView(item); setMenu(false); window.scrollTo({ top: 0 }); }
   const current = rows.find(r => r.id === selected);
   const detail: Brief | null = current ? JSON.parse(current.payload) : null;
@@ -161,7 +172,7 @@ export function RequestsPanel() {
                     <div className="detail-title"><div><h2>{detail.company}</h2><p>{detail.name} · {detail.email}</p><p className="detail-id" title={`Identificador interno: ${current.id}`}>Referencia {shortRef(current.id)}</p></div><button onClick={() => setSelected(null)} aria-label="Cerrar detalle" title="Cerrar detalle" className="icon-button"><X /></button></div>
                     <div className="detail-actions">
                       <label className="inline-field">Estado<select aria-label="Estado" disabled={busy || !user || !can(user.role, "changeStatus")} value={current.status} onChange={e => update(current.id, e.target.value)}>{statuses.map(s => <option key={s}>{s}</option>)}</select></label>
-                      <Button variant="outline" onClick={() => downloadFile(`solicitud-${shortRef(current.id)}.txt`, requestText(current.id, detail))}><Download /> Descargar ficha</Button>
+                      <Button variant="outline" onClick={() => downloadSheet(current, detail)}><Download /> Descargar ficha</Button>
                     </div>
                   </div>
                   <div className="detail-grid">
@@ -171,7 +182,7 @@ export function RequestsPanel() {
                     </div>
                     <div className="detail-col">
                       <RequestFollowup key={current.id} id={current.id} locked={current.deal_stage === "Ganada" || current.deal_stage === "Perdida" ? stageLabel(current.deal_stage) : ""} version={`${current.updated_at}-${changes}`} onSaved={() => setChanges(n => n + 1)}>
-                        <DealEditor key={`deal-${current.id}`} id={current.id} client={detail} version={`${current.updated_at}-${changes}`} editable={!!user && can(user.role, "manageSales")} onChange={() => { setChanges(n => n + 1); void load(); }} />
+                        <DealEditor key={`deal-${current.id}`} id={current.id} client={detail} version={`${current.updated_at}-${changes}`} editable={!!user && can(user.role, "manageSales")} issuer={user?.name ?? "Equipo Food Solutions"} onChange={() => { setChanges(n => n + 1); void load(); }} />
                       </RequestFollowup>
                     </div>
                   </div>

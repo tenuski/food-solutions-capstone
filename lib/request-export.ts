@@ -27,7 +27,7 @@ export function requestsCsv(records: RequestRecord[]): string {
   return "\ufeff" + [headers, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
 }
 
-export function downloadFile(filename: string, content: string, type = "text/plain;charset=utf-8") {
+export function downloadFile(filename: string, content: BlobPart, type = "text/plain;charset=utf-8") {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const anchor = document.createElement("a");
   anchor.href = url; anchor.download = filename;

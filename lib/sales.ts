@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { shortRef } from "./brief";
 
 export const dealStages = ["Muestra enviada", "Cotizada", "Ganada", "Perdida"] as const;
 export type DealStage = typeof dealStages[number];
@@ -78,15 +77,3 @@ export function salesSummary(rows: SalesRow[]) {
 }
 export type SalesSummary = ReturnType<typeof salesSummary>;
 
-const escape = (value: string) => value.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-
-export function quoteHtml(id: string, client: { company: string; name: string; email: string }, deal: Pick<Deal, "product" | "quantityKg" | "unitPriceCents" | "quotedAt">) {
-  const { subtotal, igv, total } = amounts(deal.quantityKg, deal.unitPriceCents);
-  const row = (label: string, value: string) => `<tr><th>${label}</th><td>${escape(value)}</td></tr>`;
-  return `<!doctype html><html lang="es"><meta charset="utf-8"><title>Cotización ${escape(shortRef(id))}</title>
-<style>body{font:15px sans-serif;max-width:640px;margin:32px auto;color:#173c2d}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border-bottom:1px solid #cad7cd;padding:8px;text-align:left}</style>
-<h1>Food Solutions · Cotización</h1><p><strong>Documento académico de demostración. Sin valor comercial ni tributario.</strong></p>
-<table>${row("Referencia", shortRef(id))}${row("Fecha", (deal.quotedAt ?? "").slice(0, 10))}${row("Empresa", client.company)}${row("Contacto", `${client.name} · ${client.email}`)}</table>
-<table>${row("Producto", deal.product)}${row("Cantidad (kg)", String(deal.quantityKg))}${row("Precio por kg", money(deal.unitPriceCents))}${row("Subtotal", money(subtotal))}${row(`IGV ${IGV_PERCENT}%`, money(igv))}${row("Total", money(total))}</table>
-<p>Sujeta a evaluación técnica y aprobación de muestra.</p></html>`;
-}

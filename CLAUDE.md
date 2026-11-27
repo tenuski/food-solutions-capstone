@@ -38,6 +38,8 @@ volver a ejecutar `npm run db:local` y cargar de nuevo los datos de demostració
 - Pruebas en Windows: las 7 suites pasan (107 casos desde la v2.1).
 - v2.1: referencia corta SOL-xxxxxx, fase comercial y filtro, «No compró» (solo texto; en la base sigue «Perdida»),
   sin evaluaciones ni cotizaciones idénticas, evaluación solo lectura con venta cerrada. Detalle en CAMBIOS_V2.md.
+- v2.2: cotización y ficha en PDF A4 (`lib/pdf-docs.ts`, dependencia `pdf-lib`). Prueba: `node tests/pdf-docs.cjs`.
+- Cuentas creadas por el usuario (tecnico, brayan): conservarlas al limpiar la base.
 
 ## No romper
 Roles y permisos, acceso solo desde localhost, flujo de ventas (no se saltan etapas),

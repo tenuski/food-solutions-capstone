@@ -3,12 +3,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { downloadFile } from "@/lib/request-export";
-import { shortRef } from "@/lib/brief";
-import { amounts, money, quoteHtml, stageLabel, transitions, type Deal } from "@/lib/sales";
+import type { Brief } from "@/lib/brief";
+import { amounts, money, stageLabel, transitions, type Deal } from "@/lib/sales";
 
-type Props = { id: string; client: { company: string; name: string; email: string }; editable: boolean; version: string; onChange: () => void };
+type Props = { id: string; client: { company: string; name: string; email: string; application?: Brief["application"] }; editable: boolean; version: string; onChange: () => void; issuer: string };
 
-export function DealEditor({ id, client, editable, version, onChange }: Props) {
+export function DealEditor({ id, client, editable, version, onChange, issuer }: Props) {
   const [deal, setDeal] = useState<Deal | null>(null);
   const [approved, setApproved] = useState(false);
   const [sampleSent, setSampleSent] = useState(false);
@@ -27,6 +27,16 @@ export function DealEditor({ id, client, editable, version, onChange }: Props) {
     } catch (e) { setError((e as Error).message); }
   }
   useEffect(() => { void load(); }, [id, version]);
+  async function downloadQuote() {
+    if (!deal?.quotedAt) return;
+    setBusy(true); setError("");
+    try {
+      // Loaded on demand so the PDF library does not slow down the panel.
+      const { loadLogo, quoteNumber, quotePdf } = await import("@/lib/pdf-docs");
+      const bytes = await quotePdf({ id, client, deal, issuer, logo: await loadLogo() });
+      downloadFile(`cotizacion-${quoteNumber(id)}.pdf`, bytes as Uint8Array<ArrayBuffer>, "application/pdf");
+    } catch { setError("No se pudo generar el PDF de la cotización."); } finally { setBusy(false); }
+  }
   async function save(change: Record<string, unknown>) {
     setBusy(true); setError("");
     try {
@@ -60,7 +70,7 @@ export function DealEditor({ id, client, editable, version, onChange }: Props) {
     <ol className="deal-steps">{steps.map(step => <li key={step.label} data-state={step.state} data-done={step.state === "done"}>{step.label}{step.state === "skipped" && <span className="sr-only"> (no se llegó a este paso)</span>}</li>)}</ol>
     {deal?.quotedAt && <p className="deal-quote">Cotización: {deal.product} · {deal.quantityKg} kg × {money(deal.unitPriceCents)} · total con IGV <strong>{money(deal.totalCents)}</strong></p>}
     {lost && deal && <p className="deal-lost"><strong>No compró.</strong> Motivo: {deal.lostReason}<br /><span>Llegó hasta: {reachedText}{deal.closedAt ? ` · cerrada el ${new Date(deal.closedAt).toLocaleDateString("es")}` : ""}</span></p>}
-    {deal?.quotedAt && <Button variant="outline" onClick={() => downloadFile(`cotizacion-${shortRef(id)}.html`, quoteHtml(id, client, deal), "text/html;charset=utf-8")}><Download /> Descargar cotización</Button>}
+    {deal?.quotedAt && <Button variant="outline" disabled={busy} onClick={downloadQuote}><Download /> Descargar cotización</Button>}
     {ready && !editable && next.length > 0 && <p className="mt-3 text-sm">Solo Comercial o Administrador pueden avanzar la venta.</p>}
     {ready && editable && <>
       {next.includes("Muestra enviada") && <div className="my-4"><Button disabled={busy || !approved} onClick={() => save({ stage: "Muestra enviada" })}>Registrar muestra enviada</Button>{!approved && <p className="mt-2 text-sm">Requiere la decisión técnica Preparar muestra.</p>}</div>}
