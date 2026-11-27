@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+const out = await build({ entryPoints: ['lib/compat.ts'], bundle: true, format: 'esm', write: false, tsconfig: 'tsconfig.json' });
+const { assess } = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+const rule = { id: 'r1', application: 'Bebidas', keyword: 'limón', phMin: 2.5, phMax: 4.5, verdict: 'Favorable', explanation: 'x', validatedBy: '' };
+const check = (flavor, ph, application = 'Bebidas') => assess({ application, flavor, ph }, [rule]).verdict;
+assert.equal(check('Limon fresco', '3,2'), 'Favorable');
+assert.equal(check('Limón', '6'), 'Requiere ensayo');
+assert.equal(check('Limón', ''), 'Con condiciones');
+assert.equal(check('Fresa', '3'), 'Sin regla');
+assert.equal(check('Limón', '3', 'Helados'), 'Sin regla');
+console.log('5 casos del motor de compatibilidad aprobados');
