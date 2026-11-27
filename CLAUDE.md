@@ -28,25 +28,14 @@ Todas pasaban el 27/11/2026 en Linux. En Windows no se han ejecutado.
 Las pruebas escriben registros en la base local: antes de grabar, borrar `.wrangler/state`,
 volver a ejecutar `npm run db:local` y cargar de nuevo los datos de demostración.
 
-## Pendiente
-Antes de tocar nada, hacer una copia o `git init` + commit (la carpeta no tiene git).
-
-1. **Rediseño.** Se ve muy simple y desperdicia espacio.
-   - Panel: menú lateral, tarjetas de indicadores, gráficos en varias columnas, tablas compactas,
-     detalle de solicitud al lado de la lista (hoy evaluación y venta quedan muy abajo),
-     formularios en columnas (Reglas y Usuarios).
-   - Revisar también el formulario público y la página de inicio.
-   - Debe verse bien en computadora y en celular (390 px), sin desbordes.
-   - Conservar textos de botones, etiquetas y `aria-label` cuando se pueda.
-
-2. **Más datos de demostración y realistas** (`scripts/seed-demo-sales.mjs`).
-   - Empresas, contactos y productos inventados, sin la palabra "DEMO". No usar empresas ni personas reales.
-   - Correos con dominios reservados (`.example`).
-   - Varios meses, sectores, sabores, etapas, motivos de pérdida, evaluaciones e historial.
-   - Mantener un aviso discreto de "Datos simulados" en Ventas e Indicadores. Hoy el aviso se activa
-     si el nombre empieza con "DEMO" (`demoRecords` en `lib/sales.ts`): cambiar esa detección,
-     por ejemplo por el prefijo de id `00000000-0000-4000-8000-` que usa el seed.
-   - El seed usa `INSERT OR IGNORE`: para reemplazar los datos viejos hay que borrar `.wrangler/state`.
+## Hecho el 27/11/2026 (commit posterior a `3ab8f82`, el respaldo)
+- Panel rediseñado: menú lateral (en celular se abre con "Abrir menú"), tarjetas, gráficos en dos columnas
+  (`components/admin/charts.tsx`), lista y detalle lado a lado, Reglas y Usuarios con tabla + formulario.
+  Página pública revisada: sin cambios, ya se veía bien en 390 px.
+- `scripts/seed-demo-sales.mjs`: 124 solicitudes simuladas (jun–nov 2026), sin "DEMO", correos `.example`.
+  Es repetible: borra y recrea solo los ids con prefijo `00000000-0000-4000-8000-`.
+- "Datos simulados" se detecta por ese prefijo (`isSimulated` en `lib/sales.ts`).
+- Pruebas en Windows: las 7 suites pasan (104 casos).
 
 ## No romper
 Roles y permisos, acceso solo desde localhost, flujo de ventas (no se saltan etapas),

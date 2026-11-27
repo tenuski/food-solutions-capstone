@@ -39,7 +39,7 @@ export function CatalogEditor() {
       setMessage(`Catálogo guardado: ${applicationLabel(category)}.`);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  return <section className="catalog-editor" aria-labelledby="catalog-title">
+  return <section className="catalog-editor panel-card" aria-labelledby="catalog-title">
     <div className="flex flex-wrap justify-between gap-3"><div><h2 id="catalog-title" className="text-xl font-semibold">Catálogo de sabores</h2><p className="mt-2 text-sm">Perfiles de referencia sujetos a evaluación técnica.</p></div><Button variant="outline" disabled={busy} onClick={reload}><RefreshCw /> Recargar catálogo</Button></div>
     <div className="brief-fields"><label>Aplicación del catálogo<select value={category} disabled={busy} onChange={e => { setCategory(e.target.value as Category); setError(""); setMessage(""); }}>{categories.map(c => <option key={c} value={c}>{applicationLabel(c)}</option>)}</select></label>
     <label>Sabores (uno por línea)<textarea rows={12} value={text} maxLength={1900} disabled={!catalog || busy} onChange={e => { setDrafts(current => ({ ...current, [category]: e.target.value })); setMessage(""); }} /></label></div>

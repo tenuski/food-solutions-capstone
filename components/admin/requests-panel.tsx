@@ -1,8 +1,8 @@
 "use client";
 /* Full navigation avoids duplicate React contexts in the local Vinext Link shim. */
 /* eslint-disable @next/next/no-html-link-for-pages */
-import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, Download, LogOut, RefreshCw, Search, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, BarChart3, BookOpen, ClipboardList, Download, FileText, Gauge, Inbox, LogOut, Menu, PanelsTopLeft, RefreshCw, Scale, Search, ShoppingCart, Users, X } from "lucide-react";
 import { applicationLabel, categories, type Brief, type RequestRecord, statuses } from "@/lib/brief";
 import { briefEntries, downloadFile, requestsCsv, requestText } from "@/lib/request-export";
 import { Button } from "@/components/ui/button";
@@ -15,8 +15,22 @@ import { RulesEditor } from "@/components/admin/rules-editor";
 import { UsersPanel } from "@/components/admin/users-panel";
 import { SalesPanel } from "@/components/admin/sales-panel";
 import { DealEditor } from "@/components/admin/deal-editor";
+import { Kpi } from "@/components/admin/charts";
 import { assess, type Rule } from "@/lib/compat";
 import { can, roleLabels, type SessionUser } from "@/lib/roles";
+
+const icons: Record<string, typeof Inbox> = { Solicitudes: Inbox, Ventas: ShoppingCart, Indicadores: Gauge, Reportes: BarChart3, Reglas: Scale, "Catálogo": BookOpen, Contenido: PanelsTopLeft, Usuarios: Users };
+const descriptions: Record<string, string> = {
+  Solicitudes: "Atención, evaluación técnica y seguimiento comercial de cada solicitud.",
+  Ventas: "Embudo, montos y clientes del flujo comercial.",
+  Indicadores: "Tiempos y calidad de la atención.",
+  Reportes: "Resúmenes filtrados para imprimir o exportar.",
+  Reglas: "Reglas de compatibilidad que orientan la evaluación técnica.",
+  "Catálogo": "Sabores ofrecidos en el formulario público.",
+  Contenido: "Textos de la página pública.",
+  Usuarios: "Cuentas del equipo y sus roles.",
+};
+const dateFormat = (iso: string) => new Date(iso).toLocaleDateString("es", { day: "2-digit", month: "short", year: "numeric" });
 
 export function RequestsPanel() {
   const [auth, setAuth] = useState(false);
@@ -29,9 +43,11 @@ export function RequestsPanel() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState("Solicitudes");
+  const [menu, setMenu] = useState(false);
   const [user, setUser] = useState<SessionUser | null>(null);
   const [rules, setRules] = useState<Rule[]>([]);
   const [changes, setChanges] = useState(0);
+  const detailRef = useRef<HTMLElement>(null);
   async function api(url: string, init?: RequestInit) {
     const response = await fetch(url, init);
     const data = await response.json() as { error?: string; requests: RequestRecord[] };
@@ -74,29 +90,96 @@ export function RequestsPanel() {
     try { await api(`/api/requests/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: next }) }); await load(); }
     catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
+  function select(id: string) {
+    setSelected(id);
+    // On narrow screens the detail sits below the list: bring it into view.
+    if (window.matchMedia("(max-width: 1100px)").matches) requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+  function go(item: string) { setView(item); setMenu(false); window.scrollTo({ top: 0 }); }
   const current = rows.find(r => r.id === selected);
   const detail: Brief | null = current ? JSON.parse(current.payload) : null;
   const filtered = rows.filter(r => (!status || r.status === status) && (!application || (JSON.parse(r.payload) as Brief).application === application) && `${r.id} ${r.payload}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-  return <main className="admin-page"><header className="admin-header"><a href="/" className="flex items-center gap-2"><ArrowLeft size={18} /> Food Solutions</a><span>{auth && user ? `${user.name} · ${roleLabels[user.role]}` : "Solicitudes · Local"}</span>{auth && <Button variant="outline" onClick={logout} disabled={busy}><LogOut /> Salir</Button>}</header>
-    {!ready ? <p role="status">Comprobando acceso...</p> : !auth ? <section className="admin-login"><h1 className="text-3xl font-semibold">Acceso al equipo</h1><p className="my-4">Panel de solicitudes de desarrollo.</p><form onSubmit={login} className="brief-fields"><label>Usuario (vacío para la contraseña de instalación)<input name="username" autoComplete="username" maxLength={40} /></label><label>Contraseña<input name="password" type="password" autoComplete="current-password" required maxLength={200} /></label><Button disabled={busy}>{busy ? "Ingresando..." : "Ingresar"}</Button></form></section> : <>
-      <div className="flex flex-wrap items-center justify-between gap-4 py-8"><div><h1 className="text-3xl font-semibold">Gestión de solicitudes y ventas</h1><p className="mt-2 text-sm">{rows.length} registradas · {rows.filter(r => r.status === "Nueva").length} nuevas</p></div><Button variant="outline" onClick={load} disabled={busy}><RefreshCw size={18} /> Actualizar</Button></div>
-      <nav className="admin-views" aria-label="Secciones del panel">{["Solicitudes", "Ventas", "Indicadores", "Reportes", "Reglas", ...(user && can(user.role, "editSite") ? ["Catálogo", "Contenido", "Usuarios"] : [])].map(item => <button type="button" key={item} aria-pressed={view === item} onClick={() => setView(item)}>{item}</button>)}</nav>
-      {view === "Reportes" && <ReportsPanel />}
-      {view === "Ventas" && <SalesPanel />}
-      {view === "Indicadores" && <IndicatorsPanel />}
-      {view === "Reglas" && <RulesEditor rules={rules} editable={!!user && can(user.role, "editRules")} reload={loadRules} />}
-      {view === "Usuarios" && user && can(user.role, "manageUsers") && <UsersPanel />}
-      <div hidden={view !== "Solicitudes"}>
-      <dl className="admin-metrics">{statuses.map(s => <div key={s}><dt>{s}</dt><dd>{rows.filter(r => r.status === s).length}</dd></div>)}</dl>
-      <div className="admin-filters"><label><Search size={18} /><input aria-label="Buscar solicitudes" placeholder="Empresa, contacto o referencia" value={query} onChange={e => setQuery(e.target.value)} /></label><select aria-label="Filtrar por estado" value={status} onChange={e => setStatus(e.target.value)}><option value="">Todos los estados</option>{statuses.map(s => <option key={s}>{s}</option>)}</select><select aria-label="Filtrar por aplicación" value={application} onChange={e => setApplication(e.target.value)}><option value="">Todas las aplicaciones</option>{categories.map(c => <option key={c} value={c}>{applicationLabel(c)}</option>)}</select></div>
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-6"><p role="status" className="text-sm">{filtered.length} de {rows.length} solicitudes cargadas (máximo 500)</p><div className="flex flex-wrap gap-3">{(query || status || application) && <Button variant="outline" onClick={() => { setQuery(""); setStatus(""); setApplication(""); }}><X /> Limpiar filtros</Button>}<Button variant="outline" disabled={!filtered.length || busy} onClick={() => downloadFile("solicitudes-food-solutions.csv", requestsCsv(filtered), "text/csv;charset=utf-8")}><Download /> Exportar CSV</Button></div></div>
-      <div className="admin-workspace"><section aria-label="Listado de solicitudes">{filtered.length === 0 ? <p className="py-12">{rows.length ? "No hay coincidencias con estos filtros." : "Todavía no hay solicitudes registradas."}</p> : <ul>{filtered.map(r => { const b: Brief = JSON.parse(r.payload); return <li key={r.id}><button className={`request-row ${selected === r.id ? "selected" : ""}`} onClick={() => setSelected(r.id)} aria-pressed={selected === r.id}><span><strong>{b.company}</strong><small>{applicationLabel(b.application)} · {b.flavor}</small></span><span><small>{new Date(r.created_at).toLocaleDateString("es")}</small><strong className="request-status">{r.status}</strong></span></button></li>; })}</ul>}</section>
-      {current && detail && <section className="request-detail" aria-label="Detalle de solicitud"><div className="flex items-start justify-between gap-3"><h2 className="text-xl font-semibold">{detail.company}</h2><button onClick={() => setSelected(null)} aria-label="Cerrar detalle" title="Cerrar detalle"><X /></button></div><p className="my-3 break-all text-xs">{current.id}</p><Button variant="outline" onClick={() => downloadFile(`solicitud-${current.id}.txt`, requestText(current.id, detail))}><Download /> Descargar ficha</Button><label className="brief-fields">Estado<select aria-label="Estado" disabled={busy || !user || !can(user.role, "changeStatus")} value={current.status} onChange={e => update(current.id, e.target.value)}>{statuses.map(s => <option key={s}>{s}</option>)}</select></label>{(() => { const result = assess(detail, rules); return <aside aria-label="Orientación de compatibilidad" className="my-4 border p-4"><strong>Compatibilidad preliminar: {result.verdict}</strong>{result.reasons.map(reason => <p key={reason} className="text-sm">{reason}</p>)}<p className="text-xs">{result.ruleId ? (result.validatedBy ? `Regla validada por ${result.validatedBy}.` : "Regla de demostración, no validada por laboratorio.") : "La decisión corresponde al área técnica."}</p></aside>; })()}<dl>{briefEntries(detail).map(([key,value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl></section>}</div>
-      {current && <RequestFollowup key={current.id} id={current.id} version={`${current.updated_at}-${changes}`} onSaved={() => setChanges(n => n + 1)}>
-        {detail && <DealEditor key={`deal-${current.id}`} id={current.id} client={detail} version={`${current.updated_at}-${changes}`} editable={!!user && can(user.role, "manageSales")} onChange={() => { setChanges(n => n + 1); void load(); }} />}
-      </RequestFollowup>}
+  const newCount = rows.filter(r => r.status === "Nueva").length;
+  const views = ["Solicitudes", "Ventas", "Indicadores", "Reportes", "Reglas", ...(user && can(user.role, "editSite") ? ["Catálogo", "Contenido", "Usuarios"] : [])];
+
+  if (!ready || !auth) return <main className="admin-page admin-login-page">
+    <section className="admin-login panel-card">
+      <a href="/" className="admin-back"><ArrowLeft size={16} /> Food Solutions</a>
+      {!ready ? <p role="status">Comprobando acceso...</p> : <>
+        <h1 className="text-2xl font-semibold">Acceso al equipo</h1><p className="mt-2 mb-2 text-sm">Panel de solicitudes de desarrollo.</p>
+        <form onSubmit={login} className="brief-fields"><label>Usuario (vacío para la contraseña de instalación)<input name="username" autoComplete="username" maxLength={40} /></label><label>Contraseña<input name="password" type="password" autoComplete="current-password" required maxLength={200} /></label><Button disabled={busy}>{busy ? "Ingresando..." : "Ingresar"}</Button></form>
+      </>}
+      {error && <p role="alert" className="brief-error my-5">{error}</p>}
+    </section>
+  </main>;
+
+  return <main className="admin-page">
+    <div className="admin-shell" data-menu={menu}>
+      <aside className="admin-sidebar" aria-label="Menú del panel">
+        <div className="sidebar-brand"><a href="/"><ArrowLeft size={16} /> Food Solutions</a><button type="button" className="sidebar-close" onClick={() => setMenu(false)} aria-label="Cerrar menú"><X size={20} /></button></div>
+        <p className="sidebar-caption">Solicitudes · Local</p>
+        <nav className="admin-views" aria-label="Secciones del panel">{views.map(item => { const Icon = icons[item] ?? FileText; return <button type="button" key={item} aria-pressed={view === item} onClick={() => go(item)}><Icon size={18} aria-hidden /><span>{item}</span>{item === "Solicitudes" && newCount > 0 && <span className="nav-badge" aria-label={`${newCount} nuevas`}>{newCount}</span>}</button>; })}</nav>
+        {user && <div className="sidebar-user"><span className="avatar" aria-hidden>{user.name.trim().charAt(0).toUpperCase()}</span><span><strong>{user.name}</strong><small>{roleLabels[user.role]}</small></span></div>}
+        <Button variant="outline" onClick={logout} disabled={busy} className="sidebar-logout"><LogOut /> Salir</Button>
+      </aside>
+      <div className="sidebar-scrim" onClick={() => setMenu(false)} aria-hidden />
+      <div className="admin-main">
+        <header className="admin-topbar">
+          <button type="button" className="menu-button" onClick={() => setMenu(true)} aria-label="Abrir menú" aria-expanded={menu}><Menu size={22} /></button>
+          <div className="topbar-title"><p>Gestión de solicitudes y ventas</p><h1>{view}</h1><span>{descriptions[view]}</span></div>
+          <div className="topbar-meta"><span className="topbar-count">{rows.length} registradas · {newCount} nuevas</span><Button variant="outline" onClick={load} disabled={busy}><RefreshCw size={18} /> Actualizar</Button></div>
+        </header>
+        {error && <p role="alert" className="brief-error my-4">{error}</p>}
+        <div className="admin-content">
+          {view === "Reportes" && <ReportsPanel />}
+          {view === "Ventas" && <SalesPanel />}
+          {view === "Indicadores" && <IndicatorsPanel />}
+          {view === "Reglas" && <RulesEditor rules={rules} editable={!!user && can(user.role, "editRules")} reload={loadRules} />}
+          {view === "Usuarios" && user && can(user.role, "manageUsers") && <UsersPanel />}
+          <div hidden={view !== "Solicitudes"}>
+            <dl className="kpi-grid kpi-grid-4">
+              {statuses.map(s => <Kpi key={s} label={s} value={rows.filter(r => r.status === s).length} icon={<span className="status-dot" data-status={s} />} />)}
+              <Kpi label="Total registradas" value={rows.length} icon={<ClipboardList size={18} />} />
+            </dl>
+            <div className="admin-filters panel-card">
+              <label><Search size={18} /><input aria-label="Buscar solicitudes" placeholder="Empresa, contacto o referencia" value={query} onChange={e => setQuery(e.target.value)} /></label>
+              <select aria-label="Filtrar por estado" value={status} onChange={e => setStatus(e.target.value)}><option value="">Todos los estados</option>{statuses.map(s => <option key={s}>{s}</option>)}</select>
+              <select aria-label="Filtrar por aplicación" value={application} onChange={e => setApplication(e.target.value)}><option value="">Todas las aplicaciones</option>{categories.map(c => <option key={c} value={c}>{applicationLabel(c)}</option>)}</select>
+              <div className="filter-actions">{(query || status || application) && <Button variant="outline" onClick={() => { setQuery(""); setStatus(""); setApplication(""); }}><X /> Limpiar filtros</Button>}<Button variant="outline" disabled={!filtered.length || busy} onClick={() => downloadFile("solicitudes-food-solutions.csv", requestsCsv(filtered), "text/csv;charset=utf-8")}><Download /> Exportar CSV</Button></div>
+            </div>
+            <div className="admin-workspace">
+              <section aria-label="Listado de solicitudes" className="request-list panel-card">
+                <p role="status" className="list-count">{filtered.length} de {rows.length} solicitudes cargadas (máximo 500)</p>
+                {filtered.length === 0 ? <p className="p-6">{rows.length ? "No hay coincidencias con estos filtros." : "Todavía no hay solicitudes registradas."}</p> : <ul>{filtered.map(r => { const b: Brief = JSON.parse(r.payload); return <li key={r.id}><button className={`request-row ${selected === r.id ? "selected" : ""}`} onClick={() => select(r.id)} aria-pressed={selected === r.id}><span><strong>{b.company}</strong><small>{applicationLabel(b.application)} · {b.flavor}</small></span><span className="request-row-meta"><small>{dateFormat(r.created_at)}</small><strong className="request-status" data-status={r.status}>{r.status}</strong></span></button></li>; })}</ul>}
+              </section>
+              <section ref={detailRef} className="request-detail" aria-label="Detalle de solicitud">
+                {!current || !detail ? <div className="detail-empty panel-card"><Inbox size={36} aria-hidden /><p>Seleccione una solicitud de la lista para ver su ficha, la evaluación técnica y el seguimiento comercial.</p></div> : <>
+                  <div className="detail-head panel-card">
+                    <div className="detail-title"><div><h2>{detail.company}</h2><p>{detail.name} · {detail.email}</p><p className="detail-id">{current.id}</p></div><button onClick={() => setSelected(null)} aria-label="Cerrar detalle" title="Cerrar detalle" className="icon-button"><X /></button></div>
+                    <div className="detail-actions">
+                      <label className="inline-field">Estado<select aria-label="Estado" disabled={busy || !user || !can(user.role, "changeStatus")} value={current.status} onChange={e => update(current.id, e.target.value)}>{statuses.map(s => <option key={s}>{s}</option>)}</select></label>
+                      <Button variant="outline" onClick={() => downloadFile(`solicitud-${current.id}.txt`, requestText(current.id, detail))}><Download /> Descargar ficha</Button>
+                    </div>
+                  </div>
+                  <div className="detail-grid">
+                    <div className="detail-col">
+                      {(() => { const result = assess(detail, rules); return <aside aria-label="Orientación de compatibilidad" className="compat-card panel-card" data-verdict={result.verdict}><strong>Compatibilidad preliminar: {result.verdict}</strong>{result.reasons.map(reason => <p key={reason} className="text-sm">{reason}</p>)}<p className="text-xs">{result.ruleId ? (result.validatedBy ? `Regla validada por ${result.validatedBy}.` : "Regla de demostración, no validada por laboratorio.") : "La decisión corresponde al área técnica."}</p></aside>; })()}
+                      <section className="panel-card" aria-label="Ficha técnica"><h3 className="card-title">Ficha técnica</h3><dl className="brief-dl">{briefEntries(detail).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl></section>
+                    </div>
+                    <div className="detail-col">
+                      <RequestFollowup key={current.id} id={current.id} version={`${current.updated_at}-${changes}`} onSaved={() => setChanges(n => n + 1)}>
+                        <DealEditor key={`deal-${current.id}`} id={current.id} client={detail} version={`${current.updated_at}-${changes}`} editable={!!user && can(user.role, "manageSales")} onChange={() => { setChanges(n => n + 1); void load(); }} />
+                      </RequestFollowup>
+                    </div>
+                  </div>
+                </>}
+              </section>
+            </div>
+          </div>
+          {user && can(user.role, "editSite") && <><div hidden={view !== "Catálogo"}><CatalogEditor /></div>
+            <div hidden={view !== "Contenido"}><ContentEditor /></div></>}
+        </div>
       </div>
-      {user && can(user.role, "editSite") && <><div hidden={view !== "Catálogo"}><CatalogEditor /></div>
-      <div hidden={view !== "Contenido"}><ContentEditor /></div></>}
-    </>}{error && <p role="alert" className="brief-error my-5">{error}</p>}</main>;
+    </div>
+  </main>;
 }

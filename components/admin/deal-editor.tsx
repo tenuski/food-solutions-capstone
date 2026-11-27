@@ -41,24 +41,24 @@ export function DealEditor({ id, client, editable, version, onChange }: Props) {
   const stage = deal?.stage ?? "Sin muestra";
   const next = transitions[stage];
   const preview = Number(draft.quantity) > 0 && Number(draft.price) > 0 ? amounts(Number(draft.quantity), Math.round(Number(draft.price) * 100)) : null;
-  return <section className="mt-8 border-t pt-6" aria-label="Seguimiento comercial">
-    <h3 className="text-lg font-semibold">Seguimiento comercial: {ready ? stage : "cargando..."}</h3>
+  return <section className="panel-card deal-card" aria-label="Seguimiento comercial">
+    <h3 className="card-title">Seguimiento comercial: {ready ? stage : "cargando..."}</h3>
     <ol className="deal-steps">{["Muestra enviada", "Cotizada", "Ganada"].map((step, index) => <li key={step} data-done={["Muestra enviada", "Cotizada", "Ganada"].indexOf(stage) >= index}>{step}</li>)}</ol>
-    {deal?.quotedAt && <p>Cotización: {deal.product} · {deal.quantityKg} kg × {money(deal.unitPriceCents)} · total con IGV <strong>{money(deal.totalCents)}</strong></p>}
-    {deal?.stage === "Perdida" && <p>Motivo: {deal.lostReason}</p>}
+    {deal?.quotedAt && <p className="deal-quote">Cotización: {deal.product} · {deal.quantityKg} kg × {money(deal.unitPriceCents)} · total con IGV <strong>{money(deal.totalCents)}</strong></p>}
+    {deal?.stage === "Perdida" && <p className="deal-lost">Motivo: {deal.lostReason}</p>}
     {deal?.quotedAt && <Button variant="outline" onClick={() => downloadFile(`cotizacion-${id.slice(0, 8)}.html`, quoteHtml(id, client, deal), "text/html;charset=utf-8")}><Download /> Descargar cotización</Button>}
     {ready && !editable && next.length > 0 && <p className="mt-3 text-sm">Solo Comercial o Administrador pueden avanzar la venta.</p>}
     {ready && editable && <>
       {next.includes("Muestra enviada") && <div className="my-4"><Button disabled={busy || !approved} onClick={() => save({ stage: "Muestra enviada" })}>Registrar muestra enviada</Button>{!approved && <p className="mt-2 text-sm">Requiere la decisión técnica Preparar muestra.</p>}</div>}
-      {next.includes("Cotizada") && <form onSubmit={quote} className="brief-fields">
-        <label>Producto cotizado<input required minLength={3} maxLength={160} value={draft.product} onChange={e => setDraft({ ...draft, product: e.target.value })} /></label>
+      {next.includes("Cotizada") && <form onSubmit={quote} className="brief-fields form-2col">
+        <label className="span-2">Producto cotizado<input required minLength={3} maxLength={160} value={draft.product} onChange={e => setDraft({ ...draft, product: e.target.value })} /></label>
         <label>Cantidad (kg)<input required type="number" min="0.01" step="0.01" value={draft.quantity} onChange={e => setDraft({ ...draft, quantity: e.target.value })} /></label>
         <label>Precio por kg sin IGV (S/)<input required type="number" min="0.01" step="0.01" value={draft.price} onChange={e => setDraft({ ...draft, price: e.target.value })} /></label>
-        {preview && <p>Subtotal {money(preview.subtotal)} · IGV {money(preview.igv)} · Total {money(preview.total)}</p>}
-        <Button disabled={busy}>{stage === "Cotizada" ? "Actualizar cotización" : "Guardar cotización"}</Button>
+        {preview && <p className="span-2 deal-preview">Subtotal {money(preview.subtotal)} · IGV {money(preview.igv)} · Total {money(preview.total)}</p>}
+        <Button className="span-2 justify-self-start" disabled={busy}>{stage === "Cotizada" ? "Actualizar cotización" : "Guardar cotización"}</Button>
       </form>}
       {next.includes("Ganada") && <Button className="mb-4" disabled={busy} onClick={() => save({ stage: "Ganada" })}>Marcar venta ganada</Button>}
-      {next.includes("Perdida") && <div className="brief-fields"><label>Motivo de pérdida<input maxLength={300} value={draft.reason} onChange={e => setDraft({ ...draft, reason: e.target.value })} /></label><Button variant="outline" disabled={busy || draft.reason.trim().length < 5} onClick={() => save({ stage: "Perdida", lostReason: draft.reason })}>Marcar venta perdida</Button></div>}
+      {next.includes("Perdida") && <div className="brief-fields lost-row"><label>Motivo de pérdida<input maxLength={300} value={draft.reason} onChange={e => setDraft({ ...draft, reason: e.target.value })} /></label><Button variant="outline" disabled={busy || draft.reason.trim().length < 5} onClick={() => save({ stage: "Perdida", lostReason: draft.reason })}>Marcar venta perdida</Button></div>}
     </>}
     {error && <p role="alert" className="brief-error">{error}</p>}
   </section>;

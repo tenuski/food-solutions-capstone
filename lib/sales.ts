@@ -39,7 +39,11 @@ export function amounts(quantityKg: number, unitPriceCents: number) {
 }
 export const money = (cents: number) => "S/ " + (cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export type SalesRow = { company: string; flavor: string; stage: DealStage | null; totalCents: number | null; closedAt: string | null; createdAt: string };
+/** Seeded (simulated) records use this id prefix; real requests use random UUIDs. */
+export const SIMULATED_ID_PREFIX = "00000000-0000-4000-8000-";
+export const isSimulated = (id: string | null | undefined) => !!id && id.startsWith(SIMULATED_ID_PREFIX);
+
+export type SalesRow = { id?: string; company: string; flavor: string; application?: string | null; stage: DealStage | null; totalCents: number | null; lostReason?: string | null; closedAt: string | null; createdAt: string };
 
 export function salesSummary(rows: SalesRow[]) {
   const stages = ["Sin muestra", ...dealStages] as const;
@@ -63,7 +67,10 @@ export function salesSummary(rows: SalesRow[]) {
     byMonth: group(won, r => (r.closedAt ?? "").slice(0, 7)).map(([month, list]) => ({ month, count: list.length, cents: sum(list) })).sort((a, b) => a.month.localeCompare(b.month)),
     byFlavor: group(won, r => r.flavor.trim().toLowerCase()).map(([flavor, list]) => ({ flavor, count: list.length, cents: sum(list) })).sort((a, b) => b.cents - a.cents).slice(0, 10),
     clients: group(rows, r => r.company.trim().toLowerCase()).map(([, list]) => ({ company: list[0].company.trim(), requests: list.length, sales: list.filter(r => r.stage === "Ganada").length, cents: sum(list.filter(r => r.stage === "Ganada")) })).sort((a, b) => b.cents - a.cents || a.company.localeCompare(b.company)),
-    demoRecords: rows.filter(r => r.company.startsWith("DEMO")).length,
+    byApplication: group(won, r => r.application ?? "Sin dato").map(([application, list]) => ({ application, count: list.length, cents: sum(list) })).sort((a, b) => b.cents - a.cents),
+    lostReasons: group(rows.filter(r => r.stage === "Perdida"), r => (r.lostReason ?? "").trim() || "Sin motivo").map(([reason, list]) => ({ reason, count: list.length })).sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason)).slice(0, 8),
+    received: group(rows, r => r.createdAt.slice(0, 7)).map(([month, list]) => ({ month, count: list.length, won: list.filter(r => r.stage === "Ganada").length })).sort((a, b) => a.month.localeCompare(b.month)),
+    demoRecords: rows.filter(r => isSimulated(r.id)).length,
   };
 }
 export type SalesSummary = ReturnType<typeof salesSummary>;

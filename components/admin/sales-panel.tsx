@@ -1,13 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
+import { BadgeCheck, CircleDollarSign, FileText, Hourglass, Percent, TrendingUp } from "lucide-react";
+import { applicationLabel } from "@/lib/brief";
 import { money, type SalesSummary } from "@/lib/sales";
+import { ChartCard, Columns, HBars, Kpi, SimulatedNote, monthLabel } from "@/components/admin/charts";
 
-function Bars({ title, items }: { title: string; items: { label: string; value: number; text: string }[] }) {
-  const max = Math.max(1, ...items.map(i => i.value));
-  return <section className="sales-block"><h3 className="text-lg font-semibold">{title}</h3>
-    {items.length ? <ul>{items.map(i => <li key={i.label} className="sales-bar"><span>{i.label}</span><span className="sales-track"><span style={{ width: `${i.value * 100 / max}%` }} /></span><strong>{i.text}</strong></li>)}</ul> : <p>Sin ventas cerradas todavía.</p>}
-  </section>;
-}
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const compact = (cents: number) => "S/ " + (cents / 100 >= 1000 ? `${(cents / 100000).toLocaleString("en-US", { maximumFractionDigits: 1 })} mil` : (cents / 100).toFixed(0));
 
 export function SalesPanel() {
   const [data, setData] = useState<SalesSummary | null>(null);
@@ -18,22 +17,39 @@ export function SalesPanel() {
   if (error) return <p role="alert" className="brief-error">{error}</p>;
   if (!data) return <p role="status">Calculando...</p>;
   const percent = (value: number | null) => value === null ? "Sin datos" : `${value} %`;
-  return <section aria-label="Tablero de ventas">
-    {data.demoRecords > 0 && <p role="note" className="sales-demo">{data.demoRecords} de {data.total} solicitudes son datos de demostración. No representan ventas reales de Food Solutions.</p>}
-    <dl className="admin-metrics">
-      <div><dt>Ventas cerradas (con IGV)</dt><dd>{money(data.wonCents)}</dd></div>
-      <div><dt>Cotizado pendiente (con IGV)</dt><dd>{money(data.openQuotedCents)}</dd></div>
-      <div><dt>Ventas ganadas</dt><dd>{data.wonCount}</dd></div>
-      <div><dt>Cierre (ganadas / cerradas)</dt><dd>{percent(data.closeRate)}</dd></div>
-      <div><dt>Conversión (ganadas / solicitudes)</dt><dd>{percent(data.conversionRate)}</dd></div>
-      <div><dt>Solicitudes</dt><dd>{data.total}</dd></div>
+  return <section aria-label="Tablero de ventas" className="dashboard">
+    <div className="dashboard-head"><p>Montos en soles, IGV incluido (18 %).</p><SimulatedNote count={data.demoRecords} total={data.total} /></div>
+    <dl className="kpi-grid">
+      <Kpi icon={<CircleDollarSign size={18} />} label="Ventas cerradas (con IGV)" value={money(data.wonCents)} tone="good" />
+      <Kpi icon={<Hourglass size={18} />} label="Cotizado pendiente (con IGV)" value={money(data.openQuotedCents)} />
+      <Kpi icon={<BadgeCheck size={18} />} label="Ventas ganadas" value={data.wonCount} />
+      <Kpi icon={<Percent size={18} />} label="Cierre (ganadas / cerradas)" value={percent(data.closeRate)} />
+      <Kpi icon={<TrendingUp size={18} />} label="Conversión (ganadas / solicitudes)" value={percent(data.conversionRate)} />
+      <Kpi icon={<FileText size={18} />} label="Solicitudes" value={data.total} />
     </dl>
-    <Bars title="Embudo comercial" items={data.funnel.map(f => ({ label: f.stage, value: f.count, text: String(f.count) }))} />
-    <Bars title="Ventas por mes de cierre" items={data.byMonth.map(m => ({ label: m.month, value: m.cents, text: money(m.cents) }))} />
-    <Bars title="Sabores con más ventas" items={data.byFlavor.map(f => ({ label: f.flavor.charAt(0).toUpperCase() + f.flavor.slice(1), value: f.cents, text: money(f.cents) }))} />
-    <section className="sales-block"><h3 className="text-lg font-semibold">Clientes</h3>
-      <div className="sales-table"><table><thead><tr><th scope="col">Empresa</th><th scope="col">Solicitudes</th><th scope="col">Ventas</th><th scope="col">Monto</th></tr></thead>
-        <tbody>{data.clients.map(c => <tr key={c.company}><th scope="row">{c.company}</th><td>{c.requests}</td><td>{c.sales}</td><td>{money(c.cents)}</td></tr>)}</tbody></table></div>
-    </section>
+    <div className="chart-grid">
+      <ChartCard title="Embudo comercial" subtitle="Solicitudes según su etapa de venta actual">
+        <HBars items={data.funnel.map(f => ({ label: f.stage, value: f.count, text: String(f.count) }))} />
+      </ChartCard>
+      <ChartCard title="Ventas por mes de cierre" subtitle="Monto ganado con IGV">
+        <Columns empty="Sin ventas cerradas todavía." items={data.byMonth.map(m => ({ label: monthLabel(m.month), value: m.cents, text: compact(m.cents), hint: `${monthLabel(m.month)}: ${money(m.cents)} · ${m.count} ventas` }))} />
+      </ChartCard>
+      <ChartCard title="Solicitudes recibidas por mes" subtitle="Fecha de registro de la solicitud">
+        <Columns items={data.received.map(m => ({ label: monthLabel(m.month), value: m.count, text: String(m.count), hint: `${monthLabel(m.month)}: ${m.count} solicitudes, ${m.won} ganadas a la fecha` }))} />
+      </ChartCard>
+      <ChartCard title="Ventas por aplicación" subtitle="Monto ganado con IGV">
+        <HBars empty="Sin ventas cerradas todavía." items={data.byApplication.map(a => ({ label: applicationLabel(a.application), value: a.cents, text: money(a.cents), hint: `${applicationLabel(a.application)}: ${a.count} ventas` }))} />
+      </ChartCard>
+      <ChartCard title="Sabores con más ventas" subtitle="Los 10 con mayor monto">
+        <HBars empty="Sin ventas cerradas todavía." items={data.byFlavor.map(f => ({ label: capital(f.flavor), value: f.cents, text: money(f.cents), hint: `${capital(f.flavor)}: ${f.count} ventas` }))} />
+      </ChartCard>
+      <ChartCard title="Motivos de pérdida" subtitle="Ventas marcadas como perdidas">
+        <HBars empty="Sin ventas perdidas." items={data.lostReasons.map(l => ({ label: l.reason, value: l.count, text: String(l.count) }))} />
+      </ChartCard>
+      <ChartCard title="Clientes" subtitle="Ordenados por monto ganado" wide>
+        <div className="sales-table"><table><thead><tr><th scope="col">Empresa</th><th scope="col">Solicitudes</th><th scope="col">Ventas</th><th scope="col">Monto</th></tr></thead>
+          <tbody>{data.clients.map(c => <tr key={c.company}><th scope="row">{c.company}</th><td>{c.requests}</td><td>{c.sales}</td><td>{money(c.cents)}</td></tr>)}</tbody></table></div>
+      </ChartCard>
+    </div>
   </section>;
 }

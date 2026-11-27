@@ -35,19 +35,23 @@ export function RequestFollowup({ id, version, onSaved, children }: { id: string
       setReview(data.review); await load(); setMessage("Evaluación registrada en el historial."); onSaved();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
-  return <section className="mt-8 border-t pt-6" aria-labelledby="followup-title">
-    <h3 id="followup-title" className="text-lg font-semibold">Evaluación del equipo técnico</h3>
-    <p className="mt-2 text-sm">Decisión registrada por el equipo, no una recomendación automática. Con una cuenta individual se firma con el nombre de la cuenta.</p>
-    <fieldset className="brief-fields" disabled={!ready || busy}>
+  return <section className="followup" aria-labelledby="followup-title">
+    <div className="panel-card">
+    <h3 id="followup-title" className="card-title">Evaluación del equipo técnico</h3>
+    <p className="card-note">Decisión registrada por el equipo, no una recomendación automática. Con una cuenta individual se firma con el nombre de la cuenta.</p>
+    <fieldset className="brief-fields form-2col" disabled={!ready || busy}>
       <label>Responsable de la evaluación<input maxLength={120} value={draft.reviewer} onChange={e => setDraft({ ...draft, reviewer: e.target.value })} /></label>
       <label>Decisión técnica<select value={draft.outcome} onChange={e => setDraft({ ...draft, outcome: e.target.value as typeof outcomes[number] })}>{outcomes.map(outcome => <option key={outcome}>{outcome}</option>)}</select></label>
-      <label>Notas y próximos pasos<textarea rows={4} maxLength={3000} value={draft.note} onChange={e => setDraft({ ...draft, note: e.target.value })} /></label>
+      <label className="span-2">Notas y próximos pasos<textarea rows={3} maxLength={3000} value={draft.note} onChange={e => setDraft({ ...draft, note: e.target.value })} /></label>
     </fieldset>
     {error && <p className="brief-error" role="alert">{error}</p>}{message && <p role="status" className="my-3">{message}</p>}
     <div className="flex flex-wrap gap-3"><Button disabled={!ready || busy} onClick={save}><Save /> Guardar evaluación</Button><Button variant="outline" disabled={busy} onClick={() => load()}><RefreshCw /> Recargar historial</Button></div>
+    </div>
     {children}
-    <h3 className="mt-8 flex items-center gap-2 font-semibold"><History size={18} /> Historial de atención</h3>
+    <div className="panel-card">
+    <h3 className="card-title flex items-center gap-2"><History size={18} /> Historial de atención</h3>
     <ol className="request-history">{events.map(event => <li key={event.id}><strong>{event.kind}</strong><time dateTime={event.created_at}>{new Date(event.created_at).toLocaleString("es")}</time>{event.kind === "Evaluación técnica" ? (() => { const entry = JSON.parse(event.detail); return <p>{entry.reviewer} · {entry.outcome}<br />{entry.note}</p>; })() : <p>{event.detail}</p>}</li>)}</ol>
     {ready && !events.length && <p className="my-4 text-sm">Sin actuaciones registradas. Los cambios anteriores a este historial no se reconstruyen.</p>}
+    </div>
   </section>;
 }
