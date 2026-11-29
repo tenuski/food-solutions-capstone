@@ -1,3 +1,5 @@
+> Documento de una versión anterior. Las instrucciones vigentes están en README.md.
+
 # Food Solutions Landing
 
 Proyecto local de landing page para Food Solutions.

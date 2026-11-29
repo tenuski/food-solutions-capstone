@@ -1,3 +1,5 @@
+NOTA: las instrucciones vigentes estan en README.md.
+
 FOOD SOLUTIONS - VERSION LOCAL ACTUALIZADA 09/11/2026
 
 Incluye landing, escena 3D, formulario, backend local, administracion,
